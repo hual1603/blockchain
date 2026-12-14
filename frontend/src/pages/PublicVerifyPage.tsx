@@ -1,13 +1,21 @@
 import React from 'react'
 import { verifyProof, generateProof } from '../services/identity'
+import { useWallet } from '../contexts/WalletContext'
+import { verifyProofWithMetaMask } from '../services/wallet'
 
 export default function PublicVerifyPage() {
+  const wallet = useWallet()
   const [tab, setTab] = React.useState<'verify' | 'generate'>('verify')
 
   // Tab 1: Verify Proof
   const [commitmentHash, setCommitmentHash] = React.useState('')
   const [loading, setLoading] = React.useState(false)
-  const [result, setResult] = React.useState<{ checked: boolean; isVerified: boolean; commitmentHash: string } | null>(null)
+  const [result, setResult] = React.useState<{
+    checked: boolean
+    isVerified: boolean
+    commitmentHash: string
+    source?: string
+  } | null>(null)
   const [error, setError] = React.useState('')
 
   // Tab 2: Generate Proof
@@ -24,13 +32,32 @@ export default function PublicVerifyPage() {
       return
     }
 
+    const hash = commitmentHash.trim()
+
     try {
       setLoading(true)
-      const res = await verifyProof(commitmentHash.trim())
+      // Nếu đã kết nối MetaMask ở mạng Hardhat, ưu tiên đọc trực tiếp Smart Contract qua MetaMask
+      if (wallet.address && wallet.isCorrectNetwork) {
+        try {
+          const onChain = await verifyProofWithMetaMask(hash)
+          setResult({
+            checked: true,
+            isVerified: onChain.isVerified,
+            commitmentHash: hash,
+            source: 'Truy vấn trực tiếp Smart Contract qua MetaMask'
+          })
+          return
+        } catch {
+          // Fallback sang Backend API nếu contract chưa deploy trên node hiện tại
+        }
+      }
+
+      const res = await verifyProof(hash)
       setResult({
         checked: true,
         isVerified: res.isVerified,
-        commitmentHash: commitmentHash.trim()
+        commitmentHash: hash,
+        source: 'Truy vấn qua Backend RPC / IdentityIssuer'
       })
     } catch (err: any) {
       setError(err.message || 'Lỗi tra cứu từ Blockchain Smart Contract.')
@@ -205,6 +232,11 @@ export default function PublicVerifyPage() {
                   ? 'Cam kết ẩn danh này đã được Cơ quan thẩm quyền xác thực và ghi nhận trên Smart Contract. Danh tính của công dân được bảo toàn bí mật 100%.'
                   : 'Không tìm thấy bản ghi chứng thực hợp lệ cho mã cam kết này trên sổ cái Blockchain.'}
               </p>
+              {result.source && (
+                <div style={{ fontSize: 12, color: '#64748b', marginTop: 6 }}>
+                  Nguồn xác minh: <strong>{result.source}</strong>
+                </div>
+              )}
             </div>
           </div>
         </div>

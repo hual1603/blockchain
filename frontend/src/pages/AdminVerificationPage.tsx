@@ -1,7 +1,9 @@
 import React from 'react'
 import { listIdentities, verifyIdentity, rejectIdentity, revokeIdentity, IdentityData } from '../services/identity'
+import { useWallet } from '../contexts/WalletContext'
 
 export default function AdminVerificationPage() {
+  const wallet = useWallet()
   const [list, setList] = React.useState<IdentityData[]>([])
   const [loading, setLoading] = React.useState(false)
   const [search, setSearch] = React.useState('')
@@ -111,6 +113,31 @@ export default function AdminVerificationPage() {
         </div>
       )}
 
+      {/* MetaMask Authority Status */}
+      <div className="card" style={{ padding: '14px 20px', borderLeft: '4px solid #f97316', background: '#fffaf5', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+        <div style={{ fontSize: 13 }}>
+          <strong style={{ color: '#c2410c' }}>Ví MetaMask Cơ quan thẩm định:</strong>{' '}
+          {wallet.address ? (
+            <span style={{ fontFamily: 'monospace', color: '#0f172a' }}>
+              {wallet.address} ({wallet.networkName} • {wallet.balance ?? '0.0000'} ETH)
+            </span>
+          ) : (
+            <span style={{ color: '#64748b' }}>Chưa kết nối ví (vẫn có thể ký qua ví Backend Authority mặc định)</span>
+          )}
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {!wallet.address ? (
+            <button type="button" className="btn btn-sm" onClick={wallet.connect} disabled={wallet.isConnecting}>
+              {wallet.isConnecting ? 'Đang kết nối...' : 'Kết nối MetaMask'}
+            </button>
+          ) : !wallet.isCorrectNetwork ? (
+            <button type="button" className="btn btn-sm warn" onClick={wallet.switchNetwork}>
+              Chuyển mạng Hardhat
+            </button>
+          ) : null}
+        </div>
+      </div>
+
       {/* Main Table Card */}
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: 20 }}>
@@ -194,7 +221,9 @@ export default function AdminVerificationPage() {
                       <div style={{ fontSize: 12, fontFamily: 'monospace', color: '#4f46e5', fontWeight: 600 }}>
                         {item.erc725Address ? `${item.erc725Address.slice(0, 8)}...${item.erc725Address.slice(-6)}` : 'Chưa tạo'}
                       </div>
-                      <div style={{ fontSize: 11, color: '#94a3b8' }}>ERC-725Y Contract</div>
+                      <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                        {item.walletAddress ? `Ví: ${item.walletAddress.slice(0, 6)}...${item.walletAddress.slice(-4)}` : 'ERC-725Y Contract'}
+                      </div>
                     </td>
                     <td>
                       <div style={{ fontSize: 12, fontFamily: 'monospace', color: '#0891b2' }}>

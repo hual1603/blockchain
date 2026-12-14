@@ -18,6 +18,7 @@ export interface IdentityData {
   healthInsuranceNumber?: string
   driverLicenseNumber?: string
   // SSI & ERC-725 & IPFS fields
+  walletAddress?: string
   erc725Address?: string
   ipfsCid?: string
   commitmentHash?: string

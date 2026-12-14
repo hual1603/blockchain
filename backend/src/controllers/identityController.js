@@ -19,7 +19,8 @@ exports.submitIdentity = async (req, res) => {
       dob,
       phoneNumber,
       healthInsuranceNumber,
-      driverLicenseNumber
+      driverLicenseNumber,
+      walletAddress
     } = req.body;
 
     if (!idNumber || !fullName || !dob || !phoneNumber) {
@@ -61,10 +62,15 @@ exports.submitIdentity = async (req, res) => {
     const ipfsResult = await ipfs.uploadEncryptedToIPFS(encryptedPayload);
     const ipfsCid = ipfsResult.cid;
 
+    const normalizedWallet =
+      typeof walletAddress === 'string' && /^0x[a-fA-F0-9]{40}$/.test(walletAddress.trim())
+        ? walletAddress.trim()
+        : (identity?.walletAddress || null);
+
     // 4. Khởi tạo địa chỉ ERC-725 Identity của công dân (SSI)
     let erc725Address = identity?.erc725Address;
     if (!erc725Address) {
-      erc725Address = await blockchain.createERC725Identity();
+      erc725Address = await blockchain.createERC725Identity(normalizedWallet || undefined);
     }
 
     if (identity) {
@@ -79,6 +85,7 @@ exports.submitIdentity = async (req, res) => {
         phoneNumber,
         healthInsuranceNumber: healthInsuranceNumber || null,
         driverLicenseNumber: driverLicenseNumber || null,
+        walletAddress: normalizedWallet,
         erc725Address,
         ipfsCid,
         commitmentHash,
@@ -94,6 +101,7 @@ exports.submitIdentity = async (req, res) => {
         phoneNumber,
         healthInsuranceNumber: healthInsuranceNumber || null,
         driverLicenseNumber: driverLicenseNumber || null,
+        walletAddress: normalizedWallet,
         erc725Address,
         ipfsCid,
         commitmentHash,

@@ -9,6 +9,7 @@ import AdminVerificationPage from './AdminVerificationPage'
 import PublicVerifyPage from './PublicVerifyPage'
 import { RequireAuth, RequireRole } from '../components/Guard'
 import { ensureDefaultAdmin } from '../services/auth'
+import { WalletProvider } from '../contexts/WalletContext'
 
 export default function App() {
   React.useEffect(() => {
@@ -16,7 +17,8 @@ export default function App() {
   }, [])
 
   return (
-    <Routes>
+    <WalletProvider>
+      <Routes>
       {/* Trang chủ */}
       <Route
         path="/"
@@ -81,6 +83,7 @@ export default function App() {
 
       {/* Điều hướng mặc định */}
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </WalletProvider>
   )
 }

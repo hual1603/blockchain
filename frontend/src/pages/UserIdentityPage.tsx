@@ -1,9 +1,12 @@
 import React from 'react'
 import { getMyIdentity, submitIdentity, IdentityData } from '../services/identity'
 import { currentUser } from '../services/auth'
+import { useWallet } from '../contexts/WalletContext'
+import { formatMetaMaskError } from '../services/wallet'
 
 export default function UserIdentityPage() {
   const user = currentUser()
+  const wallet = useWallet()
   const [identity, setIdentity] = React.useState<IdentityData | null>(null)
   const [form, setForm] = React.useState({
     idNumber: '',
@@ -15,6 +18,8 @@ export default function UserIdentityPage() {
   })
   const [loading, setLoading] = React.useState(false)
   const [copied, setCopied] = React.useState(false)
+  const [walletSig, setWalletSig] = React.useState<string | null>(null)
+  const [signingWallet, setSigningWallet] = React.useState(false)
   const [msg, setMsg] = React.useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   const loadProfile = async () => {
@@ -58,7 +63,8 @@ export default function UserIdentityPage() {
         dob: form.dob,
         phoneNumber: form.phoneNumber.trim(),
         healthInsuranceNumber: form.healthInsuranceNumber.trim() || undefined,
-        driverLicenseNumber: form.driverLicenseNumber.trim() || undefined
+        driverLicenseNumber: form.driverLicenseNumber.trim() || undefined,
+        walletAddress: wallet.address || undefined
       })
       setMsg({ type: 'success', text: '✔ Nộp hồ sơ thành công! Dữ liệu đã được mã hóa an toàn lên IPFS và sẵn sàng xác thực chuẩn ERC-725.' })
       await loadProfile()
@@ -66,6 +72,23 @@ export default function UserIdentityPage() {
       setMsg({ type: 'error', text: err.message || 'Lỗi khi nộp hồ sơ.' })
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleSignOwnership = async () => {
+    setMsg(null)
+    try {
+      setSigningWallet(true)
+      const addr = wallet.address || (await wallet.connect())
+      if (!addr) return
+      const payload = `e-Identity SSI Ownership Proof\nUser: ${user?.username || 'citizen'}\nWallet: ${addr}\nTimestamp: ${new Date().toISOString()}`
+      const signature = await wallet.signMessage(payload)
+      setWalletSig(signature)
+      setMsg({ type: 'success', text: '✔ Đã ký xác nhận quyền sở hữu ví MetaMask thành công!' })
+    } catch (err: any) {
+      setMsg({ type: 'error', text: formatMetaMaskError(err) })
+    } finally {
+      setSigningWallet(false)
     }
   }
 
@@ -117,6 +140,67 @@ export default function UserIdentityPage() {
             )}
           </div>
         </div>
+      </div>
+
+      {/* MetaMask Wallet SSI Connection Card */}
+      <div className="card" style={{ borderLeft: '4px solid #f97316', background: '#fffaf5' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', color: '#c2410c' }}>
+              VÍ METAMASK & QUYỀN SỞ HỮU SSI
+            </div>
+            {wallet.address ? (
+              <div style={{ marginTop: 4 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, fontFamily: 'monospace', color: '#0f172a', wordBreak: 'break-all' }}>
+                  {wallet.address}
+                </div>
+                <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                  Mạng: <strong>{wallet.networkName}</strong> • Số dư: <strong>{wallet.balance ?? '0.0000'} ETH</strong>
+                  {identity?.walletAddress && (
+                    <> • Ví đã liên kết hồ sơ: <strong style={{ fontFamily: 'monospace' }}>{identity.walletAddress.slice(0, 8)}...{identity.walletAddress.slice(-6)}</strong></>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p style={{ fontSize: 13, color: '#64748b', marginTop: 4 }}>
+                Kết nối ví MetaMask để liên kết địa chỉ ví với hợp đồng ERC-725Y của bạn và ký xác nhận chính chủ.
+                {identity?.walletAddress && (
+                  <> (Ví đã lưu trong hồ sơ: <span style={{ fontFamily: 'monospace' }}>{identity.walletAddress}</span>)</>
+                )}
+              </p>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {!wallet.address ? (
+              <button type="button" className="btn btn-sm" onClick={wallet.connect} disabled={wallet.isConnecting}>
+                {wallet.isConnecting ? 'Đang kết nối...' : 'Kết nối MetaMask'}
+              </button>
+            ) : (
+              <>
+                {!wallet.isCorrectNetwork && (
+                  <button type="button" className="btn btn-sm warn" onClick={wallet.switchNetwork}>
+                    Chuyển mạng Hardhat
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm ghost"
+                  onClick={handleSignOwnership}
+                  disabled={signingWallet}
+                >
+                  {signingWallet ? 'Đang chờ ký...' : 'Ký xác nhận ví'}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {walletSig && (
+          <div style={{ marginTop: 12, padding: 10, borderRadius: 8, background: '#ffffff', border: '1px solid #fed7aa', fontSize: 12, fontFamily: 'monospace', wordBreak: 'break-all', color: '#334155' }}>
+            <strong>Chữ ký xác nhận sở hữu ví:</strong> {walletSig}
+          </div>
+        )}
       </div>
 
       {/* SSI & ERC-725 & IPFS Decentralized Info */}

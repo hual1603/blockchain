@@ -51,6 +51,11 @@ const Identity = sequelize.define('Identity', {
   // ============================================
   // CÁC THUỘC TÍNH MỚI CHO ERC-725 & IPFS & PRIVACY
   // ============================================
+  walletAddress: {
+    type: DataTypes.STRING,
+    field: 'wallet_address',
+    allowNull: true // Địa chỉ ví MetaMask của công dân
+  },
   erc725Address: {
     type: DataTypes.STRING,
     field: 'erc725_address',
